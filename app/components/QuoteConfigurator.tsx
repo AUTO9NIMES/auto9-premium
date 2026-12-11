@@ -170,6 +170,11 @@ const options: {
   services: ServiceId[];
 }[] = [
   {
+    name: "Traitement des cuirs (nettoyage + lait nourrissant)",
+    price: 30,
+    services: ["interieur", "duo"],
+  },
+  {
     name: "Shampoing sièges",
     price: 39,
     services: ["interieur", "duo"],
