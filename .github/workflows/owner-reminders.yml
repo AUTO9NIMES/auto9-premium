@@ -1,0 +1,35 @@
+name: AUTO 9 — rappels pour Nicolas
+
+# Toutes les 10 minutes : appelle la route protégée qui envoie les
+# notifications iPhone dues (programme 8h, veille 18h, 1h avant, dossiers
+# sans date). Lecture seule du CRM.
+# Secrets GitHub : AUTO9_REMINDERS_URL et AUTO9_REMINDERS_SECRET
+# (même valeur que la variable Vercel). Sans secrets, ne fait rien.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: auto9-owner-reminders
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Envoyer les rappels dus
+        env:
+          URL: ${{ secrets.AUTO9_REMINDERS_URL }}
+          SECRET: ${{ secrets.AUTO9_REMINDERS_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "Secrets absents : rien à faire."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer ${SECRET}" "$URL"
