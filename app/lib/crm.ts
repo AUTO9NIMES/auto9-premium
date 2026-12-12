@@ -268,6 +268,11 @@ export type AutomationOutboxEvent = {
   delivery_text: string | null;
   delivery_html: string | null;
   last_error: string | null;
+  dedup_key?: string | null;
+  channel?: string | null;
+  payload?: Record<string, unknown> | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
 };
 
 export type ReviewRequest = {
@@ -3996,7 +4001,8 @@ function requireClaimedOutboxEvent(
     typeof event.id !== "string" ||
     event.business_id !== businessId ||
     typeof event.event_type !== "string" ||
-    typeof event.review_request_id !== "string" ||
+    (event.review_request_id !== null && typeof event.review_request_id !== "string") ||
+    (event.appointment_id !== undefined && event.appointment_id !== null && typeof event.appointment_id !== "string") ||
     typeof event.created_at !== "string" ||
     typeof event.available_at !== "string" ||
     typeof event.attempt_count !== "number" ||
@@ -4022,8 +4028,9 @@ function requireClaimedOutboxEvent(
         event.delivery_recipient_email.length > 0 &&
         typeof event.delivery_customer_name === "string" &&
         event.delivery_customer_name.length > 0 &&
-        typeof event.delivery_review_url === "string" &&
-        event.delivery_review_url.length > 0 &&
+        (event.event_type === "review.requested.v1"
+          ? typeof event.delivery_review_url === "string" && event.delivery_review_url.length > 0
+          : event.delivery_review_url === null) &&
         typeof event.delivery_sender_email === "string" &&
         event.delivery_sender_email.length > 0 &&
         typeof event.delivery_subject === "string" &&
@@ -4204,6 +4211,30 @@ export async function ackAutomationOutbox(input: {
 
   if (!result || Array.isArray(result)) {
     throw new Error("Invalid automation outbox ACK response.");
+  }
+
+  return result;
+}
+
+export async function cancelAutomationOutbox(input: {
+  businessId: string;
+  outboxId: string;
+  leaseToken: string;
+  reason: string;
+}): Promise<AutomationOutboxEvent> {
+  const result = await supabaseRest<AutomationOutboxEvent>(
+    "rpc/cancel_automation_outbox",
+    "POST",
+    {
+      p_business_id: input.businessId.trim(),
+      p_outbox_id: input.outboxId.trim(),
+      p_lease_token: input.leaseToken.trim(),
+      p_reason: input.reason.trim().slice(0, 200),
+    },
+  );
+
+  if (!result || Array.isArray(result) || !result.cancelled_at) {
+    throw new Error("Invalid automation outbox cancel response.");
   }
 
   return result;

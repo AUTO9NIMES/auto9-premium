@@ -1,0 +1,36 @@
+name: AUTO 9 — rappels et relances
+
+# Déclenche toutes les 10 minutes la route protégée qui planifie les rappels
+# (heure de Paris) puis livre la file d'envoi (outbox). Indépendant de l'offre
+# Vercel. Secrets GitHub requis : AUTO9_CRON_URL (ex.
+# https://www.auto9nimes.com/api/internal/automation-outbox/process) et
+# CRON_SECRET (même valeur que sur Vercel). Sans secrets, le job ne fait rien.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: auto9-automation-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Planifier et livrer
+        env:
+          AUTO9_CRON_URL: ${{ secrets.AUTO9_CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$AUTO9_CRON_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Secrets AUTO9_CRON_URL / CRON_SECRET absents : rien à faire."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "$AUTO9_CRON_URL"

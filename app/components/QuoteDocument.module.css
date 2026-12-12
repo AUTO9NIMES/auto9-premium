@@ -1,0 +1,28 @@
+.paper{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#20372c;padding:22px;border-radius:4px;font-size:12px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.header{background:#0b211a;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:18px;gap:15px;font-weight:bold}
+.header strong{font-size:30px;letter-spacing:2px}
+.header small{display:block;color:#8ad9b3;font-size:9px;font-weight:normal;letter-spacing:1px}
+.headerRight{text-align:right}
+.subtitle{letter-spacing:1px;color:#176b4a;font-size:10px;margin:12px 0}
+.parties{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#f0f5f2;padding:14px;margin:16px 0}
+.parties b{font-size:10px;color:#176b4a;letter-spacing:1px}
+.parties p{margin-top:4px}
+.title{font-size:15px;font-weight:700;margin:16px 0 4px}
+.vehicle{border:1px solid #b6c8bd;margin:14px 0;break-inside:auto}
+.vehicle h3{display:flex;justify-content:space-between;background:#dcece3;padding:10px;font-weight:bold;gap:12px}
+.line{display:grid;grid-template-columns:1fr auto;gap:5px;padding:10px;border-bottom:1px solid #e4eee8;break-inside:avoid}
+.line:last-child{border-bottom:0}
+.line p{grid-column:1/-1;color:#52655b;white-space:pre-wrap}
+.sum,.total{display:flex;justify-content:space-between;padding:8px;gap:12px}
+.total{background:#0b211a;color:#fff;font-size:18px;align-items:center;font-weight:bold;margin:8px 0 12px;break-inside:avoid}
+.total strong{color:#8ad9b3}
+.terms{margin:8px 0;white-space:pre-wrap}
+.signature{min-height:75px;border:1px solid #b6c8bd;padding:10px;margin-top:16px;break-inside:avoid;color:#52655b}
+.draft{color:#a24521;font-weight:700;margin-top:10px}
+.footer{margin-top:14px;font-size:9px;color:#7b8c83;text-align:center}
+@media(max-width:520px){.parties{grid-template-columns:1fr}.paper{padding:12px}.header strong{font-size:22px}.header{flex-direction:column;align-items:flex-start}.headerRight{text-align:left}}
+@media print{
+  .paper{position:absolute;left:0;top:0;width:100%;padding:0;border-radius:0;box-shadow:none;font-size:11px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .header,.parties,.total{break-inside:avoid}
+  .vehicle h3{break-after:avoid}
+}

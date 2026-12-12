@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import {
   ackAutomationOutbox,
+  cancelAutomationOutbox,
   claimAutomationOutbox,
   getJobDetails,
   nackAutomationOutbox,
@@ -10,6 +11,15 @@ import {
 } from "./crm";
 import { resolveCurrentBusinessContext } from "./business";
 import { supabaseRest } from "./supabase";
+import { isScheduledEventType } from "./automation-policy";
+import {
+  legacyEventCancelReason,
+  listUnsubscribeHeaders,
+  OWNER_PUSH_RECIPIENT,
+  ownerEmail,
+  resolveScheduledDelivery,
+} from "./automation-delivery";
+import { listActivePushSubscriptions, pushConfig, sendOwnerPush } from "./owner-push";
 
 const CLAIM_LIMIT = 10;
 const LEASE_SECONDS = 300;
@@ -19,6 +29,7 @@ const MIN_DELIVERY_LEASE_REMAINING_MS = 30_000;
 type WorkerResult = {
   claimed: number;
   acknowledged: number;
+  cancelled: number;
   retried: number;
   quarantined: number;
   settlementFailures: number;
@@ -104,6 +115,13 @@ function safeWorkerError(error: unknown): string {
     error.message.includes("Review delivery provider rejected")
   ) {
     return "review_delivery_provider_rejected";
+  }
+
+  if (
+    error instanceof Error &&
+    error.message.includes("Owner push delivery failed")
+  ) {
+    return "owner_push_unreachable";
   }
 
   return "automation_delivery_failed";
@@ -605,11 +623,125 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
+class ObsoleteEventError extends Error {
+  constructor(public readonly reason: string) {
+    super("Automation event is obsolete.");
+  }
+}
+
+async function hasOwnerPush(businessId: string): Promise<boolean> {
+  if (!pushConfig()) return false;
+  return (await listActivePushSubscriptions(businessId)).length > 0;
+}
+
+// Scheduled reminders and follow-ups. Same contract as the historical events:
+// immutable snapshot first, then provider delivery with a stable idempotency
+// key. Occurrences that became obsolete are cancelled, never sent.
+async function deliverScheduledEvent(
+  event: AutomationOutboxEvent,
+  businessId: string,
+  config: EmailDeliveryConfig,
+): Promise<string> {
+  const resolved = await resolveScheduledDelivery(event, businessId, { hasPush: hasOwnerPush });
+
+  if (resolved.action === "cancel") {
+    throw new ObsoleteEventError(resolved.reason);
+  }
+
+  let delivery = resolved;
+
+  if (event.delivery_recipient_email) {
+    // Replay after a crash: deliver exactly the recorded snapshot.
+    delivery = {
+      ...resolved,
+      recipient: event.delivery_recipient_email,
+      customerName: event.delivery_customer_name ?? resolved.customerName,
+      subject: event.delivery_subject ?? resolved.subject,
+      text: event.delivery_text ?? resolved.text,
+      html: event.delivery_html ?? resolved.html,
+    };
+  } else {
+    await recordAutomationOutboxDeliverySnapshot({
+      businessId,
+      outboxId: event.id,
+      leaseToken: event.lease_token!,
+      recipientEmail: resolved.recipient,
+      customerName: resolved.customerName,
+      reviewUrl: null,
+      senderEmail: config.senderEmail,
+      subject: resolved.subject,
+      text: resolved.text,
+      html: resolved.html,
+    });
+  }
+
+  if (delivery.recipient === OWNER_PUSH_RECIPIENT) {
+    const delivered = await sendOwnerPush(businessId, {
+      title: delivery.subject,
+      body: delivery.text.split("\n").filter((line) => line && !line.startsWith("http")).slice(0, 6).join("\n"),
+      url: delivery.url,
+      tag: event.dedup_key ?? event.id,
+    });
+
+    if (delivered > 0) {
+      return `push:${delivered}`;
+    }
+
+    // No reachable device: fall back to the owner's email.
+    const fallback = ownerEmail();
+    if (!fallback) {
+      throw new Error("Owner push delivery failed.");
+    }
+    return sendResendEmail(config, event, { ...delivery, recipient: fallback }, "owner-email-fallback");
+  }
+
+  return sendResendEmail(config, event, delivery, "automation-outbox");
+}
+
+async function sendResendEmail(
+  config: EmailDeliveryConfig,
+  event: AutomationOutboxEvent,
+  delivery: { recipient: string; subject: string; text: string; html: string; optOut?: { customerId: string; scope: "all" | "marketing" } },
+  keyPrefix: string,
+): Promise<string> {
+  const resend = new Resend(config.resendApiKey);
+  const headers = listUnsubscribeHeaders(delivery);
+
+  const { data, error } = await resend.emails.send({
+    from: config.senderEmail,
+    to: [delivery.recipient],
+    ...(config.replyTo ? { replyTo: config.replyTo } : {}),
+    ...(headers ? { headers } : {}),
+    subject: delivery.subject,
+    text: delivery.text,
+    html: delivery.html,
+  }, {
+    idempotencyKey: `${keyPrefix}/${event.id}`,
+  });
+
+  if (error || !data?.id) {
+    throw new Error("Scheduled delivery provider rejected the request.");
+  }
+
+  return data.id;
+}
+
 async function deliverEvent(
   event: AutomationOutboxEvent,
   businessId: string,
   config: EmailDeliveryConfig,
 ): Promise<string> {
+  if (isScheduledEventType(event.event_type)) {
+    return deliverScheduledEvent(event, businessId, config);
+  }
+
+  if (!event.delivery_recipient_email) {
+    const reason = await legacyEventCancelReason(event, businessId);
+    if (reason) {
+      throw new ObsoleteEventError(reason);
+    }
+  }
+
   switch (event.event_type) {
     case "review.requested.v1":
       return deliverReviewRequest(event, businessId, config);
@@ -637,6 +769,7 @@ export async function processAutomationOutbox(): Promise<WorkerResult> {
   });
 
   let acknowledged = 0;
+  let cancelled = 0;
   let retried = 0;
   let quarantined = 0;
   let settlementFailures = 0;
@@ -693,6 +826,21 @@ export async function processAutomationOutbox(): Promise<WorkerResult> {
         settlementFailures += 1;
       }
     } catch (error) {
+      if (error instanceof ObsoleteEventError) {
+        try {
+          await cancelAutomationOutbox({
+            businessId,
+            outboxId: event.id,
+            leaseToken: event.lease_token,
+            reason: error.reason,
+          });
+          cancelled += 1;
+        } catch {
+          settlementFailures += 1;
+        }
+        continue;
+      }
+
       try {
         const settled = await nackAutomationOutbox({
           businessId,
@@ -718,6 +866,7 @@ export async function processAutomationOutbox(): Promise<WorkerResult> {
   return {
     claimed: events.length,
     acknowledged,
+    cancelled,
     retried,
     quarantined,
     settlementFailures,

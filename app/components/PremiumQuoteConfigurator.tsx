@@ -3,6 +3,7 @@
 import { useMemo, useState, type ChangeEvent } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { headlightPrices } from "../lib/pricing";
 import { site } from "../lib/site";
 
 type PremiumServiceId = "phares" | "polissage" | "jantes";
@@ -13,8 +14,8 @@ const premiumServices = [
     id: "phares",
     name: "Rénovation de phares",
     tag: "Optiques",
-    price: 69,
-    priceLabel: "69€",
+    price: headlightPrices[2],
+    priceLabel: `${headlightPrices[2]}€`,
     time: "1h+",
     description:
       "Restauration des optiques ternis, jaunis ou opaques avec protection anti-UV.",
@@ -563,7 +564,7 @@ function HeadlightBooking() {
   const [city, setCity] = useState("Nîmes");
   const [vehicle, setVehicle] = useState("");
 
-  const price = optics === 2 ? 69 : 40;
+  const price = headlightPrices[optics];
 
   const message = [
     "Bonjour AUTO 9, je souhaite réserver une rénovation d’optiques.",
@@ -655,7 +656,7 @@ function HeadlightBooking() {
               }`}
             >
               <span className="block text-base font-black">1 optique</span>
-              <span className="mt-1 block text-sm text-white/65">40€</span>
+              <span className="mt-1 block text-sm text-white/65">{headlightPrices[1]}€</span>
             </button>
 
             <button
@@ -667,7 +668,7 @@ function HeadlightBooking() {
               }`}
             >
               <span className="block text-base font-black">2 optiques</span>
-              <span className="mt-1 block text-sm text-white/75">69€</span>
+              <span className="mt-1 block text-sm text-white/75">{headlightPrices[2]}€</span>
             </button>
           </div>
         </div>

@@ -17,6 +17,12 @@ import berlineImage from "../../public/berline.jpg";
 import citadineImage from "../../public/citadine.jpg";
 import suvImage from "../../public/suv.jpg";
 import utilitaireImage from "../../public/utilitaire.jpg";
+import {
+  headlightPrices as sharedHeadlightPrices,
+  pricingOptions,
+  serviceEstimatedTime,
+  servicePrices,
+} from "../lib/pricing";
 
 type ServiceId = "duo" | "interieur" | "exterieur";
 type VehicleId = "citadine" | "berline" | "suv" | "utilitaire";
@@ -106,61 +112,29 @@ const vehicles: {
     id: "citadine",
     name: "Citadine",
     image: citadineImage,
-    prices: {
-      interieur: 89,
-      exterieur: 89,
-      duo: 169,
-    },
-    estimatedTime: {
-      interieur: "1h30+",
-      exterieur: "1h30+",
-      duo: "4h+",
-    },
+    prices: servicePrices.citadine,
+    estimatedTime: serviceEstimatedTime,
   },
   {
     id: "berline",
     name: "Berline",
     image: berlineImage,
-    prices: {
-      interieur: 89,
-      exterieur: 89,
-      duo: 169,
-    },
-    estimatedTime: {
-      interieur: "1h30+",
-      exterieur: "1h30+",
-      duo: "4h+",
-    },
+    prices: servicePrices.berline,
+    estimatedTime: serviceEstimatedTime,
   },
   {
     id: "suv",
     name: "SUV",
     image: suvImage,
-    prices: {
-      interieur: 99,
-      exterieur: 99,
-      duo: 179,
-    },
-    estimatedTime: {
-      interieur: "1h30+",
-      exterieur: "1h30+",
-      duo: "4h+",
-    },
+    prices: servicePrices.suv,
+    estimatedTime: serviceEstimatedTime,
   },
   {
     id: "utilitaire",
     name: "Utilitaire",
     image: utilitaireImage,
-    prices: {
-      interieur: 109,
-      exterieur: 99,
-      duo: 179,
-    },
-    estimatedTime: {
-      interieur: "1h30+",
-      exterieur: "1h30+",
-      duo: "4h+",
-    },
+    prices: servicePrices.utilitaire,
+    estimatedTime: serviceEstimatedTime,
   },
 ];
 
@@ -168,38 +142,11 @@ const options: {
   name: string;
   price: number;
   services: ServiceId[];
-}[] = [
-  {
-    name: "Traitement des cuirs (nettoyage + lait nourrissant)",
-    price: 30,
-    services: ["interieur", "duo"],
-  },
-  {
-    name: "Shampoing sièges",
-    price: 39,
-    services: ["interieur", "duo"],
-  },
-  {
-    name: "Poils animaux",
-    price: 30,
-    services: ["interieur", "duo"],
-  },
-  {
-    name: "Destructeur d'odeurs habitacle + clim",
-    price: 15,
-    services: ["interieur", "duo"],
-  },
-  {
-    name: "Nettoyage moteur",
-    price: 20,
-    services: ["exterieur"],
-  },
-  {
-    name: "Cire hydrophobe",
-    price: 10,
-    services: ["exterieur", "duo"],
-  },
-];
+}[] = pricingOptions.map(({ name, price, services }) => ({
+  name,
+  price,
+  services,
+}));
 
 const premiumAddons: {
   id: PremiumAddonId;
@@ -228,7 +175,7 @@ const premiumAddons: {
 ];
 
 // Rénovation de phares : même tarif que /devis-premium.
-const headlightPrices: Record<1 | 2, number> = { 1: 40, 2: 69 };
+const headlightPrices: Record<1 | 2, number> = sharedHeadlightPrices;
 
 const QUOTE_CONTACT_KEY = "auto9_quote_contact";
 
