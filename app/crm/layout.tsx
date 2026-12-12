@@ -17,6 +17,7 @@ const navigation = [
   { href: "/crm/revenue", label: "Chiffre d’affaires" },
   { href: "/crm/emails", label: "Emails" },
   { href: "/crm/pipeline", label: "Pipeline" },
+  { href: "/crm/devis", label: "Devis" },
   { href: "/crm/jobs", label: "Prestations" },
   { href: "/crm/calendar", label: "Calendrier" },
   { href: "/crm/automation", label: "Automatisations" },
