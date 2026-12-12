@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { automationPolicy } from "../../lib/automation-policy";
 import { redirect } from "next/navigation";
 import { CrmAccessError, requireCrmAccess } from "../../lib/auth/dal";
 import { canAccessAutomation } from "../../lib/auth/roles";
@@ -257,6 +258,31 @@ export default async function AutomationPage({
         <span className="w-fit border border-white/10 px-3 py-2 text-[10px] uppercase tracking-[0.16em] text-white/35">
           Lecture seule
         </span>
+      </section>
+
+      <section className="space-y-4" aria-labelledby="planned-rules">
+        <h2 id="planned-rules" className="text-xl font-medium text-white">Rappels et relances</h2>
+        <p className="text-sm text-white/50">Configuration prévue — les nouveaux envois ne sont pas encore activés.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {automationPolicy.map(rule => (
+            <article key={rule.id} className="rounded-xl border border-emerald-300/15 bg-[#101c17] p-4">
+              <h3 className="text-sm font-medium text-emerald-100">{({
+                daily_digest: "Programme du jour à 8h",
+                previous_evening: "Rappel la veille à 18h",
+                one_hour: "Notification 1h avant",
+                missing_date: "Alerte dossier sans date",
+                booking_confirmation: "Confirmation de réservation",
+                appointment_reminder: "Rappel rendez-vous J-1",
+                quote_followup_2: "Relance devis J+2",
+                quote_followup_7: "Relance devis J+7",
+                review: "Demande d’avis Google",
+                retention_60: "Fidélisation J+60",
+              })[rule.id]}</h3>
+              <p className="mt-2 text-xs text-white/50">{rule.audience === "owner" ? "Interne" : "Client"} · {rule.channel === "push" ? "Notification iPhone" : "Email"}</p>
+              <p className="mt-2 text-xs text-white/40">Activation en attente</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="automation-list" className="space-y-5">
