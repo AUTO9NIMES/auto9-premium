@@ -8,6 +8,10 @@ import styles from "./crm.module.css";
 export const metadata: Metadata = {
   title: "CRM AUTO9",
   robots: { index: false, follow: false },
+  // Installable sur l'écran d'accueil iPhone (requis pour le push iOS).
+  manifest: "/crm.webmanifest",
+  appleWebApp: { capable: true, title: "AUTO 9", statusBarStyle: "black-translucent" },
+  icons: { apple: "/crm-apple-touch-icon.png" },
 };
 
 const navigation = [
@@ -17,6 +21,7 @@ const navigation = [
   { href: "/crm/revenue", label: "Chiffre d’affaires" },
   { href: "/crm/emails", label: "Emails" },
   { href: "/crm/pipeline", label: "Pipeline" },
+  { href: "/crm/devis", label: "Devis" },
   { href: "/crm/jobs", label: "Prestations" },
   { href: "/crm/calendar", label: "Calendrier" },
   { href: "/crm/automation", label: "Automatisations" },

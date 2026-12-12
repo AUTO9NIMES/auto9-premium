@@ -87,6 +87,7 @@ describe("CRM shell presentation at the server access-result boundary", () => {
         { href: "/crm/revenue", label: "Chiffre d’affaires" },
         { href: "/crm/emails", label: "Emails" },
         { href: "/crm/pipeline", label: "Pipeline" },
+        { href: "/crm/devis", label: "Devis" },
         { href: "/crm/jobs", label: "Prestations" },
         { href: "/crm/calendar", label: "Calendrier" },
         ...(automation ? [{ href: "/crm/automation", label: "Automatisations" }] : []),

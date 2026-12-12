@@ -8,6 +8,13 @@ import {
   type AutomationOutboxListItem,
 } from "../../lib/crm";
 import Pagination, { normalizePage } from "../components/Pagination";
+import { automationPolicy } from "../../lib/automation-policy";
+import { loadRuleSettings } from "../../lib/automation-scheduler";
+import { resolveCurrentBusinessContext } from "../../lib/business";
+import { pushConfig } from "../../lib/owner-push";
+import { parisDay } from "../../lib/paris-time";
+import { sendTestPushAction, setAutomationRuleAction } from "./actions";
+import PushEnrollment from "./PushEnrollment";
 
 export const dynamic = "force-dynamic";
 
@@ -174,6 +181,13 @@ function OutboxCard({ item }: { item: AutomationOutboxListItem }) {
           </p>
         )}
 
+        {event.cancelled_at && (
+          <p>
+            Annulé (obsolète) :{" "}
+            <span className="text-amber-200">{event.cancel_reason || "raison non renseignée"}</span>
+          </p>
+        )}
+
         {processedAt && (
           <p>
             Traité :{" "}
@@ -238,6 +252,19 @@ export default async function AutomationPage({
   const items = result?.items ?? [];
   const hasFilters = Boolean(status || eventType);
 
+  let settings: Awaited<ReturnType<typeof loadRuleSettings>> | null = null;
+  try {
+    const { businessId } = await resolveCurrentBusinessContext();
+    settings = await loadRuleSettings(businessId);
+  } catch {
+    settings = null;
+  }
+  const today = parisDay(new Date());
+  const pushReady = Boolean(pushConfig());
+  const ruleUpdated = firstQueryValue(params.rule_updated);
+  const ruleError = firstQueryValue(params.rule_error);
+  const pushTest = firstQueryValue(params.push_test);
+
   return (
     <div data-crm-route="automation" className="space-y-10">
       <section className="flex flex-col justify-between gap-6 border-b border-white/10 pb-8 md:flex-row md:items-end">
@@ -249,14 +276,82 @@ export default async function AutomationPage({
             Automatisations
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-white/50">
-            Observabilité en lecture seule des événements asynchrones AUTO9.
-            Cette vue ne déclenche, ne relance et ne modifie aucun événement.
+            Rappels, relances et notifications AUTO9, puis le journal des envois.
+            Le journal est en lecture seule : il ne relance ni ne modifie aucun événement.
           </p>
         </div>
 
         <span className="w-fit border border-white/10 px-3 py-2 text-[10px] uppercase tracking-[0.16em] text-white/35">
-          Lecture seule
+          Europe/Paris
         </span>
+      </section>
+
+      <section className="space-y-5" aria-labelledby="planned-rules">
+        <div className="border-b border-white/10 pb-4">
+          <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Rappels et relances</p>
+          <h2 id="planned-rules" className="mt-2 text-xl font-medium text-white">Règles d’envoi</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-white/45">
+            Heures de Paris. Une règle activée ne concerne que les rendez-vous, devis et prestations postérieurs à sa date d’activation :
+            aucun ancien dossier n’est relancé, sauf si tu choisis volontairement une date passée. Les clients désinscrits ne reçoivent rien.
+          </p>
+        </div>
+        {ruleUpdated && <p role="status" className="border border-emerald-300/30 bg-emerald-300/5 px-4 py-3 text-sm text-emerald-200">Règle mise à jour.</p>}
+        {ruleError && <p role="alert" className="border border-red-300/30 bg-red-300/5 px-4 py-3 text-sm text-red-200">Mise à jour impossible pour le moment.</p>}
+        {!settings ? (
+          <p className="text-sm text-red-200">Réglages indisponibles (migration non appliquée ?).</p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {automationPolicy.map((rule) => {
+              const setting = settings![rule.id];
+              const since = setting.activatedAt ? formatDateTime(setting.activatedAt) : null;
+              return (
+                <article key={rule.id} className="rounded-xl border border-emerald-300/15 bg-[#101c17] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-medium text-emerald-100">{rule.label}</h3>
+                      <p className="mt-1 text-xs text-white/45">{rule.description}</p>
+                      <p className="mt-2 text-[11px] text-white/35">
+                        {rule.audience === "owner" ? "Interne · notification iPhone (repli email)" : `Client · email${rule.consent === "marketing" ? " · sollicitation" : ""}`}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] ${setting.enabled ? "border-emerald-300/40 text-emerald-200" : "border-white/15 text-white/40"}`}>
+                      {setting.enabled ? "Active" : "Coupée"}
+                    </span>
+                  </div>
+                  {setting.enabled && since && <p className="mt-2 text-[11px] text-white/40">Depuis le {since}</p>}
+                  {setting.enabled && !since && <p className="mt-2 text-[11px] text-white/40">Active (comportement historique)</p>}
+                  <form action={setAutomationRuleAction} className="mt-3 flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="ruleId" value={rule.id} />
+                    <input type="hidden" name="enabled" value={setting.enabled ? "0" : "1"} />
+                    {!setting.enabled && rule.audience === "customer" && (
+                      <label className="text-[11px] text-white/45">
+                        Inclure depuis (optionnel)
+                        <input type="date" name="since" max={today} className="mt-1 block rounded-md border border-white/15 bg-[#0b1511] px-2 py-1.5 text-xs text-white" />
+                      </label>
+                    )}
+                    <button type="submit" className={`rounded-lg border px-3 py-2 text-xs ${setting.enabled ? "border-white/15 text-white/70" : "border-emerald-300/40 bg-[#176b4a] text-white"}`}>
+                      {setting.enabled ? "Couper" : "Activer"}
+                    </button>
+                  </form>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="rounded-xl border border-emerald-300/15 bg-[#101c17] p-4">
+          <h3 className="text-sm font-medium text-emerald-100">Notifications iPhone</h3>
+          {!pushReady && <p className="mt-2 text-xs text-amber-200">Clés VAPID non configurées : les alertes internes partent par email en attendant.</p>}
+          <div className="mt-3"><PushEnrollment /></div>
+          {pushTest !== undefined && (
+            <p role="status" className="mt-3 text-xs text-white/60">
+              {pushTest === "0" ? "Aucun appareil n’a reçu la notification de test." : `Notification envoyée à ${pushTest} appareil(s).`}
+            </p>
+          )}
+          <form action={sendTestPushAction} className="mt-3">
+            <button type="submit" className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70">Envoyer une notification de test</button>
+          </form>
+        </div>
       </section>
 
       <section aria-labelledby="automation-list" className="space-y-5">

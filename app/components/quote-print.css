@@ -1,0 +1,10 @@
+/* Impression / PDF d'un devis : seul le document est imprimé.
+   Limité aux pages qui contiennent un devis (#auto9-quote-print). */
+@page { size: A4; margin: 12mm; }
+@media print {
+  html:has(#auto9-quote-print), body:has(#auto9-quote-print) { color-scheme: light !important; background: #fff !important; color: #20372c !important; }
+  body:has(#auto9-quote-print) * { visibility: hidden !important; }
+  /* Same :has() prefix so this rule out-ranks the one above. */
+  body:has(#auto9-quote-print) #auto9-quote-print,
+  body:has(#auto9-quote-print) #auto9-quote-print * { visibility: visible !important; }
+}

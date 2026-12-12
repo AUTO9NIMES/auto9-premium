@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import { getPublicQuoteByToken } from "../../lib/crm";
+import { getPublicQuoteDocument } from "../../lib/quotes";
+import QuoteDocumentView from "../../components/QuoteDocumentView";
+import PrintQuoteButton from "../../components/PrintQuoteButton";
 import { site } from "../../lib/site";
 import { SiteMotion } from "../../components/SiteMotion";
 
@@ -83,6 +86,7 @@ export default async function PublicQuotePage({
     return <UnavailableState />;
   }
 
+  const detailed = await getPublicQuoteDocument(normalizedToken).catch(() => null);
   const amount = formatAmount(quote.totalPrice);
   const createdAt = formatDate(quote.createdAt);
   const displayName =
@@ -118,7 +122,18 @@ export default async function PublicQuotePage({
               )}
             </div>
 
-            {quote.serviceNames.length > 0 && (
+            {detailed && (
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <PrintQuoteButton className="rounded-full border border-white/25 px-5 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white transition hover:border-white/60" />
+                </div>
+                <div className="text-left">
+                  <QuoteDocumentView document={detailed.document} number={detailed.number} />
+                </div>
+              </div>
+            )}
+
+            {!detailed && quote.serviceNames.length > 0 && (
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.22em] text-white/40">
                   Prestation{quote.serviceNames.length > 1 ? "s" : ""}

@@ -3,6 +3,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./Services.module.css";
+import { minServicePrice } from "../lib/pricing";
 
 type IconName =
   | "interior"
@@ -22,7 +23,7 @@ const services = [
     eyebrow: "Formule",
     name: "Formule DUO",
     priceLabel: "À partir de",
-    price: "169 €",
+    price: `${minServicePrice("duo")} €`,
     video: "/media/services-v2/duo.mp4",
     poster: "/media/services-v2/duo.jpg",
     href: "/devis?service=duo",
@@ -38,7 +39,7 @@ const services = [
     eyebrow: "Formule",
     name: "Intérieur",
     priceLabel: "À partir de",
-    price: "89 €",
+    price: `${minServicePrice("interieur")} €`,
     video: "/media/services-v2/interieur.mp4",
     poster: "/media/services-v2/interieur.jpg",
     href: "/devis?service=interieur",
@@ -54,7 +55,7 @@ const services = [
     eyebrow: "Formule",
     name: "Extérieur",
     priceLabel: "À partir de",
-    price: "89 €",
+    price: `${minServicePrice("exterieur")} €`,
     video: "/media/services-v2/exterieur.mp4",
     poster: "/media/services-v2/exterieur.jpg",
     href: "/devis?service=exterieur",
