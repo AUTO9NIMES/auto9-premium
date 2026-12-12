@@ -8,6 +8,9 @@ import {
   type AutomationOutboxListItem,
 } from "../../lib/crm";
 import Pagination, { normalizePage } from "../components/Pagination";
+import { pushConfig, remindersEnabled } from "../../lib/owner-reminders";
+import { sendTestPushAction } from "./actions";
+import PushEnrollment from "./PushEnrollment";
 
 export const dynamic = "force-dynamic";
 
@@ -236,6 +239,8 @@ export default async function AutomationPage({
   }
 
   const items = result?.items ?? [];
+  const pushReady = Boolean(pushConfig());
+  const pushTest = firstQueryValue(params.push_test);
   const hasFilters = Boolean(status || eventType);
 
   return (
@@ -257,6 +262,28 @@ export default async function AutomationPage({
         <span className="w-fit border border-white/10 px-3 py-2 text-[10px] uppercase tracking-[0.16em] text-white/35">
           Lecture seule
         </span>
+      </section>
+
+      <section aria-labelledby="owner-reminders" className="rounded-xl border border-emerald-300/15 bg-[#101c17] p-5">
+        <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Rappels pour moi</p>
+        <h2 id="owner-reminders" className="mt-2 text-xl font-medium text-white">Notifications iPhone</h2>
+        <ul className="mt-3 space-y-1 text-sm text-white/55">
+          <li>8h · programme du jour et dossiers sans date</li>
+          <li>18h · programme du lendemain</li>
+          <li>1h avant chaque rendez-vous horodaté</li>
+        </ul>
+        <p className="mt-3 text-xs text-white/35">Heure de Paris. Lecture seule du CRM : rien n’est modifié, aucun email n’est envoyé aux clients.</p>
+        {!pushReady && <p className="mt-3 text-xs text-amber-200">Clés VAPID absentes côté serveur.</p>}
+        {!remindersEnabled() && <p className="mt-3 text-xs text-amber-200">Rappels coupés (AUTO9_OWNER_REMINDERS=off).</p>}
+        <div className="mt-4"><PushEnrollment /></div>
+        {pushTest !== undefined && (
+          <p role="status" className="mt-3 text-xs text-white/60">
+            {pushTest === "0" ? "Aucun appareil n’a reçu la notification de test." : `Notification envoyée à ${pushTest} appareil(s).`}
+          </p>
+        )}
+        <form action={sendTestPushAction} className="mt-3">
+          <button type="submit" className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70">Envoyer une notification de test</button>
+        </form>
       </section>
 
       <section aria-labelledby="automation-list" className="space-y-5">
